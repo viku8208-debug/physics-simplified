@@ -97,6 +97,14 @@ function PSBMark({ small = false }: { small?: boolean }) {
     <img className="psb-logo-image" src="/psb-logo-transparent.webp" alt="" />
   </span>
 }
+function GoogleBrandMark() {
+  return <svg className="google-mark" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.7-.4-4H24v7.6h11c-.5 2.5-1.9 4.6-4 6v5h6.5c3.8-3.5 6.1-8.6 6.1-14.6z"/>
+    <path fill="#34A853" d="M24 44c5.4 0 9.9-1.8 13.2-4.9l-6.5-5c-1.8 1.2-4 2-6.7 2-5.2 0-9.6-3.5-11.2-8.2H6.1v5.2C9.4 39.6 16.2 44 24 44z"/>
+    <path fill="#FBBC05" d="M12.8 27.9c-.4-1.2-.7-2.5-.7-3.9s.2-2.7.7-3.9v-5.2H6.1C4.7 17.7 4 20.7 4 24s.8 6.3 2.1 9.1l6.7-5.2z"/>
+    <path fill="#EA4335" d="M24 11.9c2.9 0 5.5 1 7.6 3l5.7-5.7C33.8 5.9 29.3 4 24 4 16.2 4 9.4 8.4 6.1 14.9l6.7 5.2c1.6-4.7 6-8.2 11.2-8.2z"/>
+  </svg>
+}
 function getVideoEmbedUrl(raw: string) {
   try {
     const url = new URL(raw)
@@ -548,6 +556,28 @@ export default function App() {
     } finally {
       authRequestInFlight.current = false
       setBusy(false)
+    }
+  }
+  const signInWithGoogle = async () => {
+    if (authRequestInFlight.current) return
+    if (!supabase) return notify('Backend configuration is missing. Contact the site administrator.')
+    authRequestInFlight.current = true
+    setBusy(true); setNotice('')
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: 'https://physicsbysurajbhardwaj.in/',
+          queryParams: { prompt: 'select_account' }
+        }
+      })
+      if (error) throw error
+      // Supabase redirects to Google. The existing auth listener restores the
+      // real session after Google returns to this site.
+    } catch (error) {
+      authRequestInFlight.current = false
+      setBusy(false)
+      notify(authErrorMessage(error))
     }
   }
   const signUp = async (e: FormEvent) => {
@@ -1441,6 +1471,13 @@ export default function App() {
 
     {tab === 'account' && <main className="page narrow"><div className="page-intro"><span className="eyebrow">YOUR LEARNING ACCOUNT</span><h1>{session ? 'Your account' : authMode === 'signin' ? 'Welcome back' : 'Create your account'}<em>.</em></h1><p>{session ? 'Manage your student details and review your quiz progress.' : 'Sign in or create a student account to attempt quizzes and track progress.'}</p></div>
       {recovering ? <form className="form-card" onSubmit={updateRecoveryPassword}><h2>Set a new password</h2><label>New password<input required minLength={8} type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="At least 8 characters"/></label><button className="primary full" disabled={busy}>{busy ? 'Updating…' : 'Update password'} <Check size={16}/></button></form> : !session ? <form className="form-card" onSubmit={authMode === 'signin' ? signIn : signUp}>
+        {authMode === 'signin' && <div className="google-auth-block">
+          <button type="button" className="google-signin-button" onClick={() => void signInWithGoogle()} disabled={busy}>
+            <GoogleBrandMark/><span>{busy ? 'Connecting…' : 'Continue with Google'}</span>
+          </button>
+          <p className="google-auth-note">First time here? Google will create your student account. By continuing, you agree to our <a href="/terms" target="_blank" rel="noreferrer">Terms &amp; Conditions</a> and <a href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.</p>
+          <div className="auth-divider"><span>or continue with email</span></div>
+        </div>}
         {authMode === 'signup' && <><label>Full name<input required minLength={2} value={name} onChange={e => setName(e.target.value)} placeholder="Your name"/></label><label>Class<select value={studentClass} onChange={e => setStudentClass(e.target.value)}>{[7, 8, 9, 10, 11, 12].map(n => <option value={String(n)} key={n}>Class {n}</option>)}</select></label></>}
         <label>Email address<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"/></label>
         <label>Password<input required minLength={6} type="password" autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters"/></label>

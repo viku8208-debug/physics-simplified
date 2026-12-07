@@ -1559,3 +1559,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   .legal-content p { font-size: 13px; }
   .legal-content h2 { font-size: 16px; }
 }
+
+
+/* Google OAuth sign-in */
+.google-auth-block{display:grid;gap:12px}
+.google-signin-button{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:11px;padding:12px 18px;border:1px solid #dadce0;border-radius:9px;background:#fff;color:#202124;font-size:13px;font-weight:700;transition:background .18s ease,box-shadow .18s ease,border-color .18s ease}
+.google-signin-button:hover:not(:disabled){background:#f8faff;border-color:#c6cbd3;box-shadow:0 2px 7px rgba(0,0,0,.16)}
+.google-signin-button:focus-visible{outline:3px solid rgba(120,226,232,.55);outline-offset:2px}
+.google-signin-button:disabled{opacity:.65;cursor:wait}
+.google-mark{width:19px;height:19px;flex:0 0 19px}
+.google-auth-note{margin:0;color:#91a2ba;text-align:center;font-size:10px;line-height:1.65}
+.google-auth-note a{color:var(--cyan);text-decoration:underline;text-underline-offset:2px}
+.auth-divider{display:flex;align-items:center;gap:12px;color:#8292aa;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.auth-divider:before,.auth-divider:after{content:"";height:1px;flex:1;background:var(--line)}
