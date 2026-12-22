@@ -78,7 +78,7 @@ const seoByTab: Record<Tab, { title: string; description: string }> = {
   },
   privacy: {
     title: 'Privacy Policy | Physics by Suraj Bhardwaj',
-    description: 'How Physics by Suraj Bhardwaj handles student account details, learning activity and optional phone push notifications.'
+    description: 'How Physics by Suraj Bhardwaj handles student account details, learning activity, optional email updates and phone push notifications.'
   },
   account: {
     title: 'Student Account | Physics by Suraj Bhardwaj',
@@ -1696,7 +1696,7 @@ export default function App() {
     </main>}
 
     {tab === 'terms' && <main className="page legal-page">
-      <div className="page-intro"><span className="eyebrow">PSB WEBSITE POLICIES</span><h1>Terms &amp; Conditions<em>.</em></h1><p>Effective date: 24 November 2026</p></div>
+      <div className="page-intro"><span className="eyebrow">PSB WEBSITE POLICIES</span><h1>Terms &amp; Conditions<em>.</em></h1><p>Effective date: 22 December 2026</p></div>
       <article className="legal-content">
         <p>These Terms &amp; Conditions explain the rules for using the Physics by Suraj Bhardwaj website (the “Website”). By creating an account, you agree to these terms. The Privacy Policy explains how account and website information is handled.</p>
         <h2>1. Accounts</h2>
@@ -1717,7 +1717,7 @@ export default function App() {
         <p>Unless stated otherwise, Website branding and learning materials are owned by or used with permission by their respective rights holders. Do not copy, republish or commercially distribute materials without permission from the relevant rights holder.</p>
         <h2>9. Availability and changes</h2>
         <p>We aim to keep the Website useful and available but cannot guarantee uninterrupted access, error-free operation or delivery of every notification. These terms may be updated; the effective date above will be revised when a new version is published.</p>
-        <h2>11. Contact</h2>
+        <h2>10. Contact</h2>
         <p>For questions about these terms, use the <a href="/contact">Website contact form</a>.</p>
         <p className="legal-policy-link">See also the <a href="/privacy">Privacy Policy</a>.</p>
       </article>
@@ -1747,7 +1747,7 @@ export default function App() {
         <p>You can decline optional email study updates or turn them off in account settings. You can also turn off phone notifications in account settings or revoke browser/device permission. Contact the Website through its contact form with questions or requests about your account information.</p>
         <h2>10. Changes to this policy</h2>
         <p>This policy may be updated as Website features change. The effective date at the top indicates the current published version.</p>
-        <h2>10. Contact</h2>
+        <h2>11. Contact</h2>
         <p>For privacy questions or requests, use the <a href="/contact">Website contact form</a>.</p>
         <p className="legal-policy-link">See also the <a href="/terms">Terms &amp; Conditions</a>.</p>
       </article>
