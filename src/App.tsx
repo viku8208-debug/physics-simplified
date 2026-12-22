@@ -180,6 +180,8 @@ export default function App() {
   const [newPassword, setNewPassword] = useState('')
   const [pushEnabled, setPushEnabled] = useState(false)
   const [pushBusy, setPushBusy] = useState(false)
+  const [pushStatusLoaded, setPushStatusLoaded] = useState(false)
+  const [pushPromptVisible, setPushPromptVisible] = useState(false)
   const [emailUpdatesEnabled, setEmailUpdatesEnabled] = useState(false)
   const [emailUpdatesBusy, setEmailUpdatesBusy] = useState(false)
   const [acceptedTerms, setAcceptedTerms] = useState(false)
@@ -492,17 +494,34 @@ export default function App() {
     let cancelled = false
     const loadPushStatus = async () => {
       setPushEnabled(false)
-      if (!session?.user?.id || !supabase || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return
+      setPushStatusLoaded(false)
+      setPushPromptVisible(false)
+      if (!session?.user?.id) return
+      if (!supabase || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        setPushStatusLoaded(true)
+        return
+      }
       try {
         const registration = await navigator.serviceWorker.getRegistration('/')
         const subscription = await registration?.pushManager.getSubscription()
-        if (!subscription) return
-        const { data, error } = await supabase.functions.invoke('psb-push', {
-          body: { action: 'status', endpoint: subscription.endpoint }
-        })
-        if (!cancelled && !error) setPushEnabled(data?.enabled === true)
+        let enabled = false
+        if (subscription) {
+          const { data, error } = await supabase.functions.invoke('psb-push', {
+            body: { action: 'status', endpoint: subscription.endpoint }
+          })
+          enabled = !error && data?.enabled === true
+        }
+        if (!cancelled) {
+          setPushEnabled(enabled)
+          setPushStatusLoaded(true)
+          setPushPromptVisible(!enabled)
+        }
       } catch {
-        if (!cancelled) setPushEnabled(false)
+        if (!cancelled) {
+          setPushEnabled(false)
+          setPushStatusLoaded(true)
+          setPushPromptVisible(true)
+        }
       }
     }
     void loadPushStatus()
@@ -820,6 +839,7 @@ export default function App() {
         throw new Error(error?.message || 'Could not save this phone for notifications.')
       }
       setPushEnabled(true)
+      setPushPromptVisible(false)
       notify('Phone notifications are enabled. New published posts and study uploads will reach this device.')
     } catch (error) {
       notify((error as Error)?.message || 'Could not enable phone notifications. Please try again.')
@@ -1776,6 +1796,19 @@ export default function App() {
       </div>
       <button className="review-ticker-link" onClick={() => changeTab('reviews')}>View all</button>
     </aside>}
+    {session?.user && !staff && pushStatusLoaded && !pushEnabled && pushPromptVisible && !pendingVerificationEmail && <div className="verification-overlay" role="presentation">
+      <section className="verification-dialog" role="dialog" aria-modal="true" aria-labelledby="push-prompt-title" aria-describedby="push-prompt-description">
+        <div className="verification-icon"><Bell size={28}/></div>
+        <span className="eyebrow">STAY UPDATED</span>
+        <h2 id="push-prompt-title">Turn on study notifications</h2>
+        <p id="push-prompt-description">Get notified when Suraj Sir shares new posts, notes, video lessons, resources and quizzes.</p>
+        <button type="button" className="primary full" onClick={() => void enablePhoneNotifications()} disabled={pushBusy}>
+          {pushBusy ? 'Please wait…' : 'Enable notifications'} <Bell size={17}/>
+        </button>
+        <button type="button" className="secondary full" onClick={() => setPushPromptVisible(false)} disabled={pushBusy}>Not now</button>
+        <small className="verification-wait-note">You can enable notifications later from your Account page. Your browser will ask for permission separately.</small>
+      </section>
+    </div>}
     {pendingVerificationEmail && <div className="verification-overlay" role="presentation">
       <section className="verification-dialog" role="dialog" aria-modal="true" aria-labelledby="verification-title" aria-describedby="verification-description">
         <div className="verification-icon"><Mail size={28}/></div>
