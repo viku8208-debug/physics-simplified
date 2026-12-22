@@ -78,7 +78,7 @@ const seoByTab: Record<Tab, { title: string; description: string }> = {
   },
   privacy: {
     title: 'Privacy Policy | Physics by Suraj Bhardwaj',
-    description: 'How Physics by Suraj Bhardwaj handles student account details, learning activity and optional phone push notifications.'
+    description: 'How Physics by Suraj Bhardwaj handles student account details, learning activity, optional email updates and phone push notifications.'
   },
   account: {
     title: 'Student Account | Physics by Suraj Bhardwaj',
@@ -180,6 +180,8 @@ export default function App() {
   const [newPassword, setNewPassword] = useState('')
   const [pushEnabled, setPushEnabled] = useState(false)
   const [pushBusy, setPushBusy] = useState(false)
+  const [emailUpdatesEnabled, setEmailUpdatesEnabled] = useState(false)
+  const [emailUpdatesBusy, setEmailUpdatesBusy] = useState(false)
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [pushUpdatesConsent, setPushUpdatesConsent] = useState(false)
   const [reviews, setReviews] = useState<Row[]>([])
@@ -205,6 +207,43 @@ export default function App() {
   const userEmail = session?.user?.email || ''
 
   const notify = (message: string) => setNotice(message)
+  const dispatchEmailUpdate = async (type: 'post' | 'note' | 'video' | 'resource' | 'quiz', id: string) => {
+    if (!supabase || !id) return null
+    try {
+      const { data, error } = await supabase.functions.invoke('psb-email-notifications', {
+        body: { type, id }
+      })
+      if (error) {
+        console.warn('Email update could not be sent:', error.message)
+        return null
+      }
+      if (data?.error) {
+        console.warn('Email update was not sent:', data.error)
+        return null
+      }
+      return data as { attempted?: number; sent?: number; failed?: number } 
+    } catch (error) {
+      console.warn('Email update request failed:', error)
+      return null
+    }
+  }
+  const updateEmailPreference = async () => {
+    if (!supabase || !session?.user) return
+    const nextEnabled = !emailUpdatesEnabled
+    setEmailUpdatesBusy(true)
+    const { error } = await supabase.from('email_notification_preferences').upsert({
+      user_id: session.user.id,
+      enabled: nextEnabled,
+      consented_at: nextEnabled ? new Date().toISOString() : null,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' })
+    setEmailUpdatesBusy(false)
+    if (error) return notify('Could not update email preferences: ' + error.message)
+    setEmailUpdatesEnabled(nextEnabled)
+    notify(nextEnabled
+      ? 'Email study updates enabled. New posts and published learning material will be sent to your email.'
+      : 'Email study updates turned off.')
+  }
   const clearVerifiedPendingEmail = (user: any) => {
     if (!user?.email_confirmed_at) return false
     const verifiedEmail = String(user.email || '').trim().toLowerCase()
@@ -434,6 +473,21 @@ export default function App() {
     }
   }, [pendingVerificationEmail])
   useEffect(() => { if (session?.user) void loadStudentHistory() }, [session?.user?.id])
+  useEffect(() => {
+    let cancelled = false
+    setEmailUpdatesEnabled(false)
+    if (!supabase || !session?.user?.id) return
+    void supabase.from('email_notification_preferences')
+      .select('enabled')
+      .eq('user_id', session.user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return
+        if (error) console.warn('Email preferences could not be loaded:', error.message)
+        setEmailUpdatesEnabled(data?.enabled === true)
+      })
+    return () => { cancelled = true }
+  }, [session?.user?.id])
   useEffect(() => {
     let cancelled = false
     const loadPushStatus = async () => {
@@ -1035,19 +1089,25 @@ export default function App() {
       if (!result.error) { setSelectedQuizId(result.data.id); notify('Quiz draft created. Add questions below, then publish it.'); setForm(emptyForm); setFile(null); await loadContent(); setBusy(false); return }
     } else if (form.type === 'video') {
       if (!form.url.trim()) { setBusy(false); return notify('Add a video link before publishing a lesson.') }
-      result = await supabase.from('video_lessons').insert({ ...shared, grade_label: form.grade_label, topic: form.topic.trim(), video_url: form.url.trim(), is_published: true })
+      result = await supabase.from('video_lessons').insert({ ...shared, grade_label: form.grade_label, topic: form.topic.trim(), video_url: form.url.trim(), is_published: true }).select('id').single()
     } else if (form.type === 'resource') {
       if (!uploadedPath && !form.url.trim()) { setBusy(false); return notify('Upload a file or add an external resource link.') }
-      result = await supabase.from('resources').insert({ ...shared, class_level: Number(form.grade_label.replace(/[^0-9]/g, '')) || 12, resource_type: file ? file.name.split('.').pop()?.toUpperCase() || 'File' : 'External link', file_path: uploadedPath, external_url: form.url.trim() || null, is_published: true })
+      result = await supabase.from('resources').insert({ ...shared, class_level: Number(form.grade_label.replace(/[^0-9]/g, '')) || 12, resource_type: file ? file.name.split('.').pop()?.toUpperCase() || 'File' : 'External link', file_path: uploadedPath, external_url: form.url.trim() || null, is_published: true }).select('id').single()
     } else {
       if (!uploadedPath && !form.url.trim() && !form.description.trim()) { setBusy(false); return notify('Add note content, a file or an external link.') }
-      result = await supabase.from('notes').insert({ ...shared, grade_label: form.grade_label, topic: form.topic.trim(), content: form.description.trim(), file_path: uploadedPath, external_url: form.url.trim() || null, is_published: true })
+      result = await supabase.from('notes').insert({ ...shared, grade_label: form.grade_label, topic: form.topic.trim(), content: form.description.trim(), file_path: uploadedPath, external_url: form.url.trim() || null, is_published: true }).select('id').single()
     }
     setBusy(false)
     if (result?.error) {
       if (uploadedPath) await supabase.storage.from('study-materials').remove([uploadedPath])
       notify(result.error.message)
-    } else { notify('Published successfully. Students can now see this material.'); setForm(emptyForm); setFile(null); await loadContent() }
+    } else {
+      const notificationType = form.type === 'video' ? 'video' : form.type === 'resource' ? 'resource' : 'note'
+      const delivery = result.data?.id ? await dispatchEmailUpdate(notificationType, result.data.id) : null
+      setForm(emptyForm); setFile(null); await loadContent()
+      if (delivery) notify(`Published successfully. Email update sent to ${delivery.sent || 0} opted-in students.`)
+      else notify('Published successfully. Email updates are not sent yet; check the Resend setup in Supabase.')
+    }
   }
   const addQuestion = async (e: FormEvent) => {
     e.preventDefault()
@@ -1075,7 +1135,14 @@ export default function App() {
     const { error } = await supabase.from('quizzes').update({ is_published: true }).eq('id', selectedQuizId)
     setBusy(false)
     if (error) notify(error.message)
-    else { setSelectedQuizId(''); await loadContent(); notify('Quiz published and available to students.') }
+    else {
+      const delivery = await dispatchEmailUpdate('quiz', selectedQuizId)
+      setSelectedQuizId('')
+      await loadContent()
+      notify(delivery
+        ? `Quiz published. Email update sent to ${delivery.sent || 0} opted-in students.`
+        : 'Quiz published. Email updates are not sent yet; check the Resend setup in Supabase.')
+    }
   }
   const updateContent = async (e: FormEvent) => {
     e.preventDefault()
@@ -1104,7 +1171,19 @@ export default function App() {
     const { error } = await supabase.from(table).update(updates).eq('id', editing.id)
     setBusy(false)
     if (error) notify(error.message)
-    else { setEditing(null); await loadContent(); notify('Content updated.') }
+    else {
+      const wasPublished = Object.values(rows).flat().find((item: Row) => item.id === editing.id)?.is_published === true
+      const notificationType = table === 'video_lessons' ? 'video' : table === 'resources' ? 'resource' : table === 'quizzes' ? 'quiz' : 'note'
+      const shouldNotify = !wasPublished && editing.is_published === true
+      const delivery = shouldNotify ? await dispatchEmailUpdate(notificationType, editing.id) : null
+      setEditing(null)
+      await loadContent()
+      notify(shouldNotify
+        ? delivery
+          ? `Content published. Email update sent to ${delivery.sent || 0} opted-in students.`
+          : 'Content published. Email updates are not sent yet; check the Resend setup in Supabase.'
+        : 'Content updated.')
+    }
   }
   const removeContent = async (table: string, id: string) => {
     if (!supabase || !staff || !window.confirm('Delete this item permanently?')) return
@@ -1116,7 +1195,16 @@ export default function App() {
     if (!supabase || !staff) return
     const { error } = await supabase.from(table).update({ is_published: !item.is_published }).eq('id', item.id)
     if (error) notify(error.message)
-    else { await loadContent(); notify(item.is_published ? 'Item moved to draft.' : 'Item published.') }
+    else {
+      const type = table === 'video_lessons' ? 'video' : table === 'resources' ? 'resource' : table === 'quizzes' ? 'quiz' : 'note'
+      const delivery = !item.is_published ? await dispatchEmailUpdate(type, item.id) : null
+      await loadContent()
+      notify(item.is_published
+        ? 'Item moved to draft.'
+        : delivery
+          ? `Item published. Email update sent to ${delivery.sent || 0} opted-in students.`
+          : 'Item published. Email updates are not sent yet; check the Resend setup in Supabase.')
+    }
   }
   const setMessageStatus = async (message: Row, status: string) => {
     if (!supabase || !staff) return
@@ -1139,16 +1227,26 @@ export default function App() {
       }
     }
     setBusy(true)
+    const wasPublished = editingPostId
+      ? posts.find(post => post.id === editingPostId)?.is_published === true
+      : false
     const values = { body, image_url: imageUrl || null, is_published: postDraft.is_published, updated_at: new Date().toISOString() }
     const result = editingPostId
-      ? await supabase.from('posts').update(values).eq('id', editingPostId)
-      : await supabase.from('posts').insert({ ...values, created_by: session.user.id })
+      ? await supabase.from('posts').update(values).eq('id', editingPostId).select('id').single()
+      : await supabase.from('posts').insert({ ...values, created_by: session.user.id }).select('id').single()
     setBusy(false)
     if (result.error) return notify(result.error.message)
+    const postId = result.data?.id || editingPostId
+    const shouldNotify = postDraft.is_published && (!editingPostId || !wasPublished)
+    const delivery = shouldNotify && postId ? await dispatchEmailUpdate('post', postId) : null
     setPostDraft({ body: '', image_url: '', is_published: true })
     setEditingPostId('')
     await loadPosts()
-    notify(editingPostId ? 'Post updated successfully.' : postDraft.is_published ? 'Post published for students.' : 'Post saved as a draft.')
+    notify(shouldNotify
+      ? delivery
+        ? `Post published. Email update sent to ${delivery.sent || 0} opted-in students.`
+        : 'Post published. Email updates are not sent yet; check the Resend setup in Supabase.'
+      : editingPostId ? 'Post updated successfully.' : 'Post saved as a draft.')
   }
   const editPost = (post: Row) => {
     setEditingPostId(post.id)
@@ -1159,8 +1257,13 @@ export default function App() {
     if (!supabase || !staff) return
     const { error } = await supabase.from('posts').update({ is_published: !post.is_published, updated_at: new Date().toISOString() }).eq('id', post.id)
     if (error) return notify(error.message)
+    const delivery = !post.is_published ? await dispatchEmailUpdate('post', post.id) : null
     await loadPosts()
-    notify(post.is_published ? 'Post moved to drafts.' : 'Post published.')
+    notify(post.is_published
+      ? 'Post moved to drafts.'
+      : delivery
+        ? `Post published. Email update sent to ${delivery.sent || 0} opted-in students.`
+        : 'Post published. Email updates are not sent yet; check the Resend setup in Supabase.')
   }
   const deletePost = async (post: Row) => {
     if (!supabase || !staff || !window.confirm('Delete this post and its comments permanently?')) return
@@ -1506,6 +1609,17 @@ export default function App() {
             {pushBusy ? 'Please wait…' : pushEnabled ? <><BellOff size={17}/> Turn off notifications</> : <><Bell size={17}/> Enable phone notifications</>}
           </button>
         </section>
+        <section className="push-settings-card" aria-labelledby="email-settings-title">
+          <div className="push-settings-copy">
+            <span className="eyebrow">EMAIL NOTIFICATIONS</span>
+            <h2 id="email-settings-title">Study updates in your inbox</h2>
+            <p>Receive an email when Suraj Sir publishes a new post, study note, video lesson, resource or quiz.</p>
+            <small>Optional. Emails are sent only after you enable this setting. You can turn them off here anytime.</small>
+          </div>
+          <button type="button" className={emailUpdatesEnabled ? 'secondary push-settings-action' : 'primary push-settings-action'} onClick={() => void updateEmailPreference()} disabled={emailUpdatesBusy}>
+            {emailUpdatesBusy ? 'Please wait…' : emailUpdatesEnabled ? <><Mail size={17}/> Turn off email updates</> : <><Mail size={17}/> Enable email updates</>}
+          </button>
+        </section>
         <form className="form-card" onSubmit={saveProfile}><h2>Student profile</h2><label>Full name<input value={profile.full_name} readOnly disabled/><small className="review-hint">Registered name is locked after account creation.</small></label><label>Class<input value={'Class ' + profile.class_level} readOnly disabled/><small className="review-hint">Registered class is locked after account creation.</small></label><label>Phone (optional)<input value={profile.phone} onChange={e => setProfile({ ...profile, phone: e.target.value })} placeholder="Your contact number"/></label><button className="primary full" disabled={busy}>Save contact number <Check size={16}/></button></form>
         <div className="history-panel"><h2><Trophy size={18}/> Recent quiz attempts</h2>{history.length ? history.map(h => <div className="history-row" key={h.id}><span>{rows.quizzes.find(q => q.id === h.quiz_id)?.title || 'Physics quiz'}</span><b>{h.score}/{h.total_questions}</b><small>{new Date(h.attempted_at).toLocaleDateString()}</small></div>) : <p>No quiz attempts yet. Start a quiz to see your progress here.</p>}</div>
       </div>}
@@ -1582,7 +1696,7 @@ export default function App() {
     </main>}
 
     {tab === 'terms' && <main className="page legal-page">
-      <div className="page-intro"><span className="eyebrow">PSB WEBSITE POLICIES</span><h1>Terms &amp; Conditions<em>.</em></h1><p>Effective date: 24 November 2026</p></div>
+      <div className="page-intro"><span className="eyebrow">PSB WEBSITE POLICIES</span><h1>Terms &amp; Conditions<em>.</em></h1><p>Effective date: 22 December 2026</p></div>
       <article className="legal-content">
         <p>These Terms &amp; Conditions explain the rules for using the Physics by Suraj Bhardwaj website (the “Website”). By creating an account, you agree to these terms. The Privacy Policy explains how account and website information is handled.</p>
         <h2>1. Accounts</h2>
@@ -1596,7 +1710,7 @@ export default function App() {
         <h2>5. Phone notifications</h2>
         <p>Phone push notifications are optional. Ticking the optional signup preference records your request to receive new study updates, but it does not grant browser or Android permission. Your browser or device must separately show a permission prompt and you must choose Allow. You can turn notifications off in your account settings or in your device/browser settings. Delivery depends on your browser, device, network and notification settings.</p>
         <h2>6. Emails and account messages</h2>
-        <p>The Website may send necessary account and security emails, such as email verification and password recovery messages. These messages are part of operating your account. Optional content-update emails will only be sent where that service is offered and configured.</p>
+        <p>The Website may send necessary account and security emails, such as email verification and password recovery messages. Optional study-update emails are off by default and will only be sent after you enable Email Notifications in your account settings. These updates may cover new posts, notes, video lessons, resources and published quizzes. You can turn them off at any time in the same settings.</p>
         <h2>7. Third-party services and external links</h2>
         <p>The Website uses third-party infrastructure for account authentication, database and file storage, and browser push delivery. External video, resource and website links may be governed by their own providers’ terms and privacy practices.</p>
         <h2>8. Intellectual property</h2>
@@ -1619,19 +1733,21 @@ export default function App() {
         <p>The Website may store quiz attempts and results, post likes and comments, reviews, and other activity needed to provide learning and community features.</p>
         <h2>3. Phone notification data</h2>
         <p>Only after you opt in and separately allow notifications in your browser/device, the Website stores a push subscription for that device. This includes a browser-provided endpoint and encryption keys needed to deliver notifications. The subscription is associated with your account so it can be removed when you turn notifications off. A push provider may process delivery requests.</p>
-        <h2>4. How information is used</h2>
+        <h2>4. Email notification preferences</h2>
+        <p>Email study updates are disabled by default. If you enable them, the Website stores your account ID, whether the preference is enabled and the time you gave consent. Resend processes your email address and the update content to deliver messages about new posts and published learning materials. You can revoke this optional preference in your account settings at any time.</p>
+        <h2>5. How information is used</h2>
         <p>Information is used to create and secure accounts, verify email addresses, provide learning materials, operate quizzes and posts, respond to contact requests, maintain the Website and send the account or optional update messages you have chosen to receive.</p>
-        <h2>5. Service providers</h2>
-        <p>Authentication, database and file-storage services are provided through Supabase. Browser push messages are delivered through the browser/device push service. These providers process information as needed to operate their services under their own policies and terms.</p>
-        <h2>6. Sharing and public content</h2>
+        <h2>6. Service providers</h2>
+        <p>Authentication, database and file-storage services are provided through Supabase. Optional email study updates are delivered through Resend. Browser push messages are delivered through the browser/device push service. These providers process information as needed to operate their services under their own policies and terms.</p>
+        <h2>7. Sharing and public content</h2>
         <p>Your email address and password are not shown publicly by the Website. Your comments, posts, likes, reviews or display name may be visible to other visitors where the relevant feature displays them. Do not put private information into public posts or comments.</p>
-        <h2>7. Security and retention</h2>
+        <h2>8. Security and retention</h2>
         <p>The Website uses access controls and service-provider security features to protect account data. No internet service can guarantee absolute security. Information is retained for as long as needed to operate the account and related learning records, meet operational requirements, or handle disputes and security issues.</p>
-        <h2>8. Your choices</h2>
-        <p>You can decline optional push notifications, turn them off in account settings, or revoke browser/device permission. You can also contact the Website through its contact form with questions or requests about your account information.</p>
-        <h2>9. Changes to this policy</h2>
+        <h2>9. Your choices</h2>
+        <p>You can decline optional email study updates or turn them off in account settings. You can also turn off phone notifications in account settings or revoke browser/device permission. Contact the Website through its contact form with questions or requests about your account information.</p>
+        <h2>10. Changes to this policy</h2>
         <p>This policy may be updated as Website features change. The effective date at the top indicates the current published version.</p>
-        <h2>10. Contact</h2>
+        <h2>11. Contact</h2>
         <p>For privacy questions or requests, use the <a href="/contact">Website contact form</a>.</p>
         <p className="legal-policy-link">See also the <a href="/terms">Terms &amp; Conditions</a>.</p>
       </article>
