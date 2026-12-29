@@ -1502,9 +1502,9 @@ export default function App() {
       <div className="ny-welcome-backdrop" aria-hidden="true"/>
       <div className="ny-welcome-sky" aria-hidden="true">
         <div className="ny-firework ny-firework-one">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-36px)` }}/>)}</div>
-        <div className="ny-firework ny-firework-two">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-30px)`}/>)}</div>
-        <div className="ny-firework ny-firework-three">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-26px)`}/>)}</div>
-        <div className="ny-firework ny-firework-four">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-33px)`}/>)}</div>
+        <div className="ny-firework ny-firework-two">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-30px)`}}/>)}</div>
+        <div className="ny-firework ny-firework-three">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-26px)`}}/>)}</div>
+        <div className="ny-firework ny-firework-four">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-33px)`}}/>)}</div>
       </div>
       <button type="button" className="ny-welcome-close" onClick={() => setShowNewYearGreeting(false)} aria-label="Close New Year greeting"><X size={20}/></button>
       <section className="ny-welcome-card">
