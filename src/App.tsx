@@ -1483,6 +1483,22 @@ export default function App() {
       <b>PHYSICS BY SURAJ BHARDWAJ</b>
       <span>Concept to Clarity</span>
     </div>
+    <div className="new-year-marquee" role="region" aria-label="Happy New Year 2027 celebration">
+      <div className="new-year-marquee-track" aria-hidden="true">
+        <div className="new-year-marquee-group">
+          <strong><Sparkles size={13}/> HAPPY NEW YEAR 2027</strong>
+          <span>New year, new goals, new discoveries</span><i>✦</i>
+          <span>Curiosity today. Confidence tomorrow.</span><i>✦</i>
+          <span>Make every concept a little clearer.</span><i>✦</i>
+        </div>
+        <div className="new-year-marquee-group">
+          <strong><Sparkles size={13}/> HAPPY NEW YEAR 2027</strong>
+          <span>New year, new goals, new discoveries</span><i>✦</i>
+          <span>Curiosity today. Confidence tomorrow.</span><i>✦</i>
+          <span>Make every concept a little clearer.</span><i>✦</i>
+        </div>
+      </div>
+    </div>
     <div className="topline"><span>PHYSICS, MADE CLEAR.</span><span>Learn with curiosity · Grow with confidence</span></div>
     <header className="header">
       <button className="brand" onClick={() => changeTab('home')} aria-label="Physics by Suraj Bhardwaj home"><PSBMark/><span><b>PHYSICS <i>BY SURAJ BHARDWAJ</i></b><small>Concept to Clarity · PSB</small></span></button>
@@ -1504,7 +1520,23 @@ export default function App() {
         <div className="hero-art" aria-label="Animated three-dimensional atom illustration">
           <div className="atom-stage"><div className="atom-halo"/><div className="atom-orbit orbit-x"><i/></div><div className="atom-orbit orbit-y"><i/></div><div className="atom-orbit orbit-z"><i/></div><div className="atom-nucleus"><span/></div><div className="atom-dust dust-a"/><div className="atom-dust dust-b"/></div>
           <div className="float-card float-a"><span>01</span><b>Understand</b><small>Build strong foundations</small></div><div className="float-card float-b"><span>02</span><b>Practice</b><small>Learn by doing</small></div><div className="equation">E = mc²</div>
+          <span className="new-year-star new-year-star-a" aria-hidden="true">✦</span>
+          <span className="new-year-star new-year-star-b" aria-hidden="true">✧</span>
+          <span className="new-year-star new-year-star-c" aria-hidden="true">✦</span>
         </div>
+      </section>
+      <section className="new-year-feature" aria-label="New Year 2027 learning inspiration">
+        <div className="new-year-emblem" aria-hidden="true">
+          <Sparkles size={18}/>
+          <strong>2027</strong>
+          <span>FRESH START</span>
+        </div>
+        <div className="new-year-feature-copy">
+          <span className="new-year-feature-kicker">A NEW CHAPTER BEGINS</span>
+          <h2>New year. <em>New discoveries.</em></h2>
+          <p>Start 2027 with curiosity, stronger concepts and the confidence to keep learning.</p>
+        </div>
+        <button type="button" className="new-year-feature-cta" onClick={() => changeTab('notes')}>Start learning <ArrowUpRight size={16}/></button>
       </section>
       <section className="trust"><div><GraduationCap/><b>Concept-first teaching</b><span>Understand the why, not just the formula.</span></div><div><BookOpen/><b>Focused resources</b><span>Study material organised for learning.</span></div><div><ClipboardList/><b>Practice with purpose</b><span>Check your understanding as you grow.</span></div></section>
       <section className="section"><div className="section-head"><div><span className="eyebrow">YOUR LEARNING SPACE</span><h2>Choose your next step.</h2></div><button className="text-link" onClick={() => changeTab('notes')}>Browse all material <ArrowUpRight size={15}/></button></div>
