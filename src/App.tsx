@@ -91,6 +91,38 @@ const seoByTab: Record<Tab, { title: string; description: string }> = {
 }
 const emptyForm = { type: 'note', title: '', description: '', subject: 'Physics', grade_label: 'Class 12', topic: '', url: '', duration: '20', assessment_type: 'quiz', available_from: '', available_until: '' }
 const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'image/png', 'image/jpeg']
+const uploadMimeByExtension: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png'
+}
+const getUploadMimeType = (selectedFile: File) => {
+  const declaredType = selectedFile.type.trim().toLowerCase()
+  if (allowedTypes.includes(declaredType)) return declaredType
+  const extension = selectedFile.name.split('.').pop()?.toLowerCase() || ''
+  return uploadMimeByExtension[extension] || ''
+}
+const uploadFailureMessage = (error: unknown) => {
+  const message = String((error as { message?: string })?.message || error || 'Unknown upload error')
+  if (/row.level security|permission denied|not authorised|not authorized|unauthori[sz]ed|forbidden|\b403\b/i.test(message)) {
+    return 'Upload blocked: this account does not have teacher upload permission. Sign in with the approved teacher account.'
+  }
+  if (/mime|content.?type|not allowed.*type/i.test(message)) {
+    return 'This file format is not supported. Choose a PDF, Word, PowerPoint, JPG or PNG file.'
+  }
+  if (/too large|exceed.*limit|payload too large|file size/i.test(message)) {
+    return 'This file exceeds the 50 MB upload limit. Compress it or choose a smaller file.'
+  }
+  if (/network|fetch failed|timeout|load failed|offline/i.test(message)) {
+    return 'Upload could not complete because of a network problem. Check your connection and try again.'
+  }
+  return 'Could not publish this material: ' + message
+}
 
 function PSBMark({ small = false }: { small?: boolean }) {
   return <span className={small ? 'psb-mark psb-mark-small' : 'psb-mark'} aria-label="PSB logo">
@@ -159,6 +191,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [form, setForm] = useState(emptyForm)
   const [file, setFile] = useState<File | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [contact, setContact] = useState({ name: '', email: '', subject: '', message: '', class_level: '' })
   const [activeQuiz, setActiveQuiz] = useState<Row | null>(null)
   const [quizQuestions, setQuizQuestions] = useState<Row[]>([])
@@ -1096,52 +1129,155 @@ export default function App() {
   }, [sharedResource])
   const saveContent = async (e: FormEvent) => {
     e.preventDefault()
-    if (!supabase || !staff || !session?.user) return notify('Teacher permission is required.')
-    if (!form.title.trim()) return notify('Please enter a title.')
-    setBusy(true); setNotice('')
+    if (!supabase) return notify('The learning material service is unavailable. Please refresh the page and try again.')
+    if (!session?.user) return notify('Please sign in with the approved teacher account before uploading.')
+    if (!staff) return notify('Teacher permission is required. Sign in with the approved teacher account.')
+
+    const draft = { ...form }
+    const selectedFile = file
+    if (!draft.title.trim()) return notify('Please enter a title.')
+
+    if (selectedFile && !['note', 'resource'].includes(draft.type)) {
+      return notify('Files can only be attached to study notes and resources.')
+    }
+    const uploadMimeType = selectedFile ? getUploadMimeType(selectedFile) : ''
+    if (selectedFile && !uploadMimeType) {
+      return notify('Unsupported file type. Choose PDF, DOC, DOCX, PPT, PPTX, JPG or PNG.')
+    }
+    if (selectedFile && selectedFile.size > 50 * 1024 * 1024) {
+      return notify('File size must be 50 MB or less.')
+    }
+    if (draft.type === 'video' && !draft.url.trim()) {
+      return notify('Add a video link before publishing a lesson.')
+    }
+    if (draft.type === 'resource' && !selectedFile && !draft.url.trim()) {
+      return notify('Upload a file or add an external resource link.')
+    }
+    if (draft.type === 'note' && !selectedFile && !draft.url.trim() && !draft.description.trim()) {
+      return notify('Add note content, a file or an external link.')
+    }
+    if (draft.type === 'quiz' && (!draft.duration || Number(draft.duration) < 1 || Number(draft.duration) > 240)) {
+      return notify('Set a test duration between 1 and 240 minutes.')
+    }
+
+    let availableFrom: string | null = null
+    let availableUntil: string | null = null
+    if (draft.type === 'quiz') {
+      try {
+        availableFrom = draft.available_from ? new Date(draft.available_from).toISOString() : null
+        availableUntil = draft.available_until ? new Date(draft.available_until).toISOString() : null
+      } catch {
+        return notify('Enter a valid opening and closing date for this quiz.')
+      }
+      if (availableFrom && availableUntil && new Date(availableUntil) <= new Date(availableFrom)) {
+        return notify('The closing time must be after the opening time.')
+      }
+      if (availableUntil && new Date(availableUntil).getTime() <= Date.now()) {
+        return notify('The closing time must be in the future.')
+      }
+    }
+
+    setBusy(true)
+    setNotice('')
     let uploadedPath: string | null = null
-    if (file) {
-      if (!allowedTypes.includes(file.type)) { setBusy(false); return notify('Use PDF, DOC, DOCX, PPT, PPTX, JPG or PNG files only.') }
-      if (file.size > 50 * 1024 * 1024) { setBusy(false); return notify('File size must be 50 MB or less.') }
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-')
-      uploadedPath = 'teacher/' + session.user.id + '/' + crypto.randomUUID() + '-' + safeName
-      const { error: uploadError } = await supabase.storage.from('study-materials').upload(uploadedPath, file, { upsert: false, contentType: file.type })
-      if (uploadError) { setBusy(false); return notify('Upload failed: ' + uploadError.message) }
-    }
-    const shared = { title: form.title.trim(), description: form.description.trim(), subject: form.subject.trim() || 'Physics' }
-    let result: any
-    if (form.type === 'quiz') {
-      if (!form.duration || Number(form.duration) < 1 || Number(form.duration) > 240) { setBusy(false); return notify('Set a test duration between 1 and 240 minutes.') }
-      const availableFrom = form.available_from ? new Date(form.available_from).toISOString() : null
-      const availableUntil = form.available_until ? new Date(form.available_until).toISOString() : null
-      if (availableFrom && availableUntil && new Date(availableUntil) <= new Date(availableFrom)) { setBusy(false); return notify('The closing time must be after the opening time.') }
-      if (availableUntil && new Date(availableUntil).getTime() <= Date.now()) { setBusy(false); return notify('The closing time must be in the future.') }
-      result = await supabase.from('quizzes').insert({
-        ...shared, grade_label: form.grade_label, topic: form.topic.trim(),
-        duration_minutes: Number(form.duration), assessment_type: form.assessment_type,
-        available_from: availableFrom, available_until: availableUntil, is_published: false
-      }).select('id').single()
-      if (!result.error) { setSelectedQuizId(result.data.id); notify('Quiz draft created. Add questions below, then publish it.'); setForm(emptyForm); setFile(null); await loadContent(); setBusy(false); return }
-    } else if (form.type === 'video') {
-      if (!form.url.trim()) { setBusy(false); return notify('Add a video link before publishing a lesson.') }
-      result = await supabase.from('video_lessons').insert({ ...shared, grade_label: form.grade_label, topic: form.topic.trim(), video_url: form.url.trim(), is_published: true }).select('id').single()
-    } else if (form.type === 'resource') {
-      if (!uploadedPath && !form.url.trim()) { setBusy(false); return notify('Upload a file or add an external resource link.') }
-      result = await supabase.from('resources').insert({ ...shared, class_level: Number(form.grade_label.replace(/[^0-9]/g, '')) || 12, resource_type: file ? file.name.split('.').pop()?.toUpperCase() || 'File' : 'External link', file_path: uploadedPath, external_url: form.url.trim() || null, is_published: true }).select('id').single()
-    } else {
-      if (!uploadedPath && !form.url.trim() && !form.description.trim()) { setBusy(false); return notify('Add note content, a file or an external link.') }
-      result = await supabase.from('notes').insert({ ...shared, grade_label: form.grade_label, topic: form.topic.trim(), content: form.description.trim(), file_path: uploadedPath, external_url: form.url.trim() || null, is_published: true }).select('id').single()
-    }
-    setBusy(false)
-    if (result?.error) {
-      if (uploadedPath) await supabase.storage.from('study-materials').remove([uploadedPath])
-      notify(result.error.message)
-    } else {
-      const notificationType = form.type === 'video' ? 'video' : form.type === 'resource' ? 'resource' : 'note'
-      const delivery = result.data?.id ? await dispatchEmailUpdate(notificationType, result.data.id) : null
-      setForm(emptyForm); setFile(null); await loadContent()
+    let recordSaved = false
+    try {
+      if (selectedFile) {
+        const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-')
+        uploadedPath = 'teacher/' + session.user.id + '/' + crypto.randomUUID() + '-' + safeName
+        const { error: uploadError } = await supabase.storage
+          .from('study-materials')
+          .upload(uploadedPath, selectedFile, {
+            upsert: false,
+            contentType: uploadMimeType,
+            cacheControl: '3600'
+          })
+        if (uploadError) throw uploadError
+      }
+
+      const shared = {
+        title: draft.title.trim(),
+        description: draft.description.trim(),
+        subject: draft.subject.trim() || 'Physics'
+      }
+      let result: any
+      if (draft.type === 'quiz') {
+        result = await supabase.from('quizzes').insert({
+          ...shared,
+          grade_label: draft.grade_label,
+          topic: draft.topic.trim(),
+          duration_minutes: Number(draft.duration),
+          assessment_type: draft.assessment_type,
+          available_from: availableFrom,
+          available_until: availableUntil,
+          is_published: false
+        }).select('id').single()
+      } else if (draft.type === 'video') {
+        result = await supabase.from('video_lessons').insert({
+          ...shared,
+          grade_label: draft.grade_label,
+          topic: draft.topic.trim(),
+          video_url: draft.url.trim(),
+          is_published: true
+        }).select('id').single()
+      } else if (draft.type === 'resource') {
+        result = await supabase.from('resources').insert({
+          ...shared,
+          class_level: Number(draft.grade_label.replace(/[^0-9]/g, '')) || 12,
+          resource_type: selectedFile ? selectedFile.name.split('.').pop()?.toUpperCase() || 'File' : 'External link',
+          file_path: uploadedPath,
+          external_url: draft.url.trim() || null,
+          uploaded_by: session.user.id,
+          is_published: true
+        }).select('id').single()
+      } else {
+        result = await supabase.from('notes').insert({
+          ...shared,
+          grade_label: draft.grade_label,
+          topic: draft.topic.trim(),
+          content: draft.description.trim(),
+          file_path: uploadedPath,
+          external_url: draft.url.trim() || null,
+          created_by: session.user.id,
+          is_published: true
+        }).select('id').single()
+      }
+
+      if (result?.error) throw result.error
+      recordSaved = true
+
+      if (draft.type === 'quiz') {
+        setSelectedQuizId(result.data.id)
+        setForm(emptyForm)
+        setFile(null)
+        if (fileInputRef.current) fileInputRef.current.value = ''
+        try { await loadContent() } catch (refreshError) { console.warn('Content list refresh failed:', refreshError) }
+        notify('Quiz draft created. Add questions below, then publish it.')
+        return
+      }
+
+      const notificationType = draft.type === 'video' ? 'video' : draft.type === 'resource' ? 'resource' : 'note'
+      const materialId = result.data?.id
+      setForm(emptyForm)
+      setFile(null)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      try { await loadContent() } catch (refreshError) { console.warn('Content list refresh failed:', refreshError) }
+      const delivery = materialId ? await dispatchEmailUpdate(notificationType, materialId) : null
       if (delivery) notify(`Published successfully. Email update sent to ${delivery.sent || 0} opted-in students.`)
       else notify('Published successfully. Email updates are not sent yet; check the Resend setup in Supabase.')
+    } catch (error) {
+      console.error('PSB content upload/publish failed:', error)
+      if (uploadedPath && !recordSaved) {
+        try {
+          const { error: cleanupError } = await supabase.storage.from('study-materials').remove([uploadedPath])
+          if (cleanupError) console.warn('Could not remove the incomplete upload:', cleanupError.message)
+        } catch (cleanupError) {
+          console.warn('Could not remove the incomplete upload:', cleanupError)
+        }
+      }
+      notify(uploadFailureMessage(error))
+    } finally {
+      setBusy(false)
     }
   }
   const addQuestion = async (e: FormEvent) => {
@@ -1718,7 +1854,7 @@ export default function App() {
           <aside className="admin-side"><div className="admin-welcome"><ShieldCheck/><div><b>Teacher access active</b><small>{userEmail}</small></div><span className="live-pill">SECURE</span></div><div className="admin-help"><b>Publishing checklist</b><p>Choose Practice Quiz or Timed Test, set its duration and optional opening/closing time, create the draft, add each question and correct answer, then publish. Timed attempts auto-submit when the clock reaches zero.</p><p>Student files are stored in a private bucket and served with expiring links.</p></div></aside>
           <div className="admin-main">
             <form className="form-card admin-form" onSubmit={saveContent}><h2><Plus size={20}/> Publish learning material</h2>
-              <label>Content type<select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}><option value="note">Study note / worksheet</option><option value="video">Video lesson</option><option value="resource">Resource / file</option><option value="quiz">Quiz (create draft)</option></select></label>
+              <label>Content type<select value={form.type} onChange={e => { const nextType = e.target.value; setForm({ ...form, type: nextType }); if (nextType !== "note" && nextType !== "resource") { setFile(null); if (fileInputRef.current) fileInputRef.current.value = "" } }}><option value="note">Study note / worksheet</option><option value="video">Video lesson</option><option value="resource">Resource / file</option><option value="quiz">Quiz (create draft)</option></select></label>
               <label>Title<input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="e.g. Laws of Motion"/></label>
               <label>Description / note content<textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Explain what students will learn…"/></label>
               <div className="form-row"><label>Subject<input value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })}/></label><label>Class / level<select value={form.grade_label} onChange={e => setForm({ ...form, grade_label: e.target.value })}>{['All levels', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'JEE', 'NEET'].map(x => <option key={x}>{x}</option>)}</select></label></div>
@@ -1736,7 +1872,7 @@ export default function App() {
                   <label>Stop new attempts at (optional)<input type="datetime-local" value={form.available_until} onChange={e => setForm({ ...form, available_until: e.target.value })}/><small className="review-hint">Students who have already started can finish their own timer.</small></label>
                 </div>
               </>}
-              {(form.type === 'note' || form.type === 'resource') && <label className="file-upload"><span><Upload size={17}/> Upload PDF / Word / PowerPoint / image (max 50 MB)</span><input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png" onChange={(e: ChangeEvent<HTMLInputElement>) => setFile(e.target.files?.[0] || null)}/>{file && <small>Selected: {file.name}</small>}</label>}
+              {(form.type === 'note' || form.type === 'resource') && <label className="file-upload"><span><Upload size={17}/> Upload PDF / Word / PowerPoint / image (max 50 MB)</span><input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/jpeg,image/png" onChange={(e: ChangeEvent<HTMLInputElement>) => setFile(e.target.files?.[0] || null)}/>{file && <small>Selected: {file.name}</small>}</label>}
               <button className="primary full" disabled={busy}>{busy ? 'Saving…' : form.type === 'quiz' ? 'Create quiz draft' : 'Publish for students'} <ArrowUpRight size={17}/></button>
             </form>
             {selectedQuizId && <form className="form-card question-editor" onSubmit={addQuestion}><div className="editor-head"><h2><CircleHelp size={19}/> Add quiz question</h2><button type="button" className="switch" onClick={() => setSelectedQuizId('')}>Close</button></div>
