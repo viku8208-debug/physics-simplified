@@ -1572,3 +1572,40 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .google-auth-note a{color:var(--cyan);text-decoration:underline;text-underline-offset:2px}
 .auth-divider{display:flex;align-items:center;gap:12px;color:#8292aa;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
 .auth-divider:before,.auth-divider:after{content:"";height:1px;flex:1;background:var(--line)}
+
+
+/* New Year 2027 seasonal treatment — keeps the PSB navy/cyan identity. */
+.new-year-marquee{position:relative;z-index:11;display:flex;align-items:center;height:38px;overflow:hidden;border-bottom:1px solid rgba(226,190,128,.28);background:radial-gradient(ellipse at 50% 0%,rgba(214,167,91,.16),transparent 58%),linear-gradient(90deg,#091326,#172239 48%,#0b1629);color:#ead4aa}
+.new-year-marquee:before,.new-year-marquee:after{content:"";position:absolute;z-index:2;top:0;bottom:0;width:36px;pointer-events:none}
+.new-year-marquee:before{left:0;background:linear-gradient(90deg,#0b1629,transparent)}
+.new-year-marquee:after{right:0;background:linear-gradient(270deg,#0b1629,transparent)}
+.new-year-marquee-track{display:flex;align-items:center;width:max-content;flex:0 0 auto;animation:psb-new-year-scroll 34s linear infinite;will-change:transform}
+.new-year-marquee:hover .new-year-marquee-track{animation-play-state:paused}
+.new-year-marquee-group{display:flex;flex:0 0 auto;align-items:center;gap:26px;padding:0 20px 0 8px;white-space:nowrap;color:#c8d1df;font-size:10px;font-weight:600;letter-spacing:.09em}
+.new-year-marquee-group strong{display:inline-flex;align-items:center;gap:8px;color:#f1d39d;font-size:10px;font-weight:900;letter-spacing:.16em}
+.new-year-marquee-group strong svg{color:#f3d69f;filter:drop-shadow(0 0 7px rgba(242,203,132,.5))}
+.new-year-marquee-group i{color:#e5bd7f;font-size:13px;font-style:normal}
+@keyframes psb-new-year-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.new-year-feature{position:relative;isolation:isolate;width:min(calc(100% - 48px),1190px);min-height:150px;margin:0 auto 38px;padding:22px clamp(20px,3.8vw,42px);display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:clamp(18px,3vw,34px);overflow:hidden;border:1px solid rgba(229,190,126,.30);border-radius:19px;background:radial-gradient(circle at 12% 48%,rgba(220,175,101,.15),transparent 25%),radial-gradient(circle at 92% 0%,rgba(120,226,232,.09),transparent 32%),linear-gradient(112deg,#122039,#152a43 60%,#122038);box-shadow:0 18px 54px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.025)}
+.new-year-feature:before,.new-year-feature:after{content:"✦";position:absolute;z-index:-1;color:rgba(237,203,145,.24);pointer-events:none}
+.new-year-feature:before{top:13px;right:30%;font-size:24px}
+.new-year-feature:after{right:18px;bottom:9px;font-size:36px}
+.new-year-emblem{width:102px;height:102px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid rgba(239,205,149,.52);border-radius:50%;background:radial-gradient(circle,rgba(239,198,128,.14),rgba(9,22,39,.18) 72%);box-shadow:0 0 34px rgba(219,174,102,.10),inset 0 0 18px rgba(239,205,149,.06);color:#f0d39f}
+.new-year-emblem svg{color:#f6dda9;filter:drop-shadow(0 0 7px rgba(242,203,132,.4))}
+.new-year-emblem strong{font:900 30px/.98 Manrope,sans-serif;letter-spacing:-.055em;color:#f3d7a2}
+.new-year-emblem span{margin-top:3px;color:#bca77f;font-size:7px;font-weight:900;letter-spacing:.19em}
+.new-year-feature-copy{min-width:0}
+.new-year-feature-kicker{color:#dfbd84;font-size:9px;font-weight:900;letter-spacing:.2em}
+.new-year-feature-copy h2{margin:8px 0 6px;color:#f3f6fc;font:800 clamp(22px,3vw,31px)/1.16 Manrope,sans-serif;letter-spacing:-.045em}
+.new-year-feature-copy h2 em{color:#e8c58d;font-style:normal}
+.new-year-feature-copy p{margin:0;max-width:620px;color:#b6c5d8;font-size:12px;line-height:1.7}
+.new-year-feature-cta{min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 17px;border:1px solid rgba(231,194,136,.46);border-radius:999px;background:rgba(221,179,112,.10);color:#f1d5a4;font-size:11px;font-weight:800;white-space:nowrap;transition:background .2s ease,border-color .2s ease,transform .2s ease}
+.new-year-feature-cta:hover{transform:translateY(-2px);border-color:rgba(241,211,164,.78);background:rgba(221,179,112,.18)}
+.new-year-star{position:absolute;z-index:1;color:#eac88f;text-shadow:0 0 12px rgba(233,195,130,.65);pointer-events:none;animation:psb-new-year-twinkle 3.4s ease-in-out infinite}
+.new-year-star-a{top:16%;left:22%;font-size:14px}
+.new-year-star-b{top:27%;right:18%;font-size:22px;animation-delay:.8s}
+.new-year-star-c{bottom:17%;right:12%;font-size:12px;animation-delay:1.6s}
+@keyframes psb-new-year-twinkle{0%,100%{opacity:.36;transform:scale(.82) rotate(0deg)}50%{opacity:1;transform:scale(1.12) rotate(14deg)}}
+@media(max-width:760px){.new-year-feature{grid-template-columns:78px minmax(0,1fr);gap:16px;padding:18px;border-radius:16px}.new-year-emblem{width:76px;height:76px}.new-year-emblem strong{font-size:24px}.new-year-emblem svg{width:14px;height:14px}.new-year-emblem span{font-size:6px}.new-year-feature-cta{grid-column:1/-1;width:100%}.new-year-star-a{left:15%}.new-year-star-b{right:9%}}
+@media(max-width:420px){.new-year-marquee{height:36px}.new-year-marquee-group{gap:18px;font-size:9px}.new-year-marquee-group strong{font-size:9px}.new-year-feature{width:calc(100% - 28px);grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:28px;text-align:center}.new-year-emblem{margin:0 auto}.new-year-feature-copy h2{font-size:24px}.new-year-feature-copy p{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.new-year-marquee-track{animation:none!important;transform:none!important}.new-year-marquee-group:nth-child(2){display:none}.new-year-star{animation:none!important}.new-year-feature-cta{transition:none!important}}
