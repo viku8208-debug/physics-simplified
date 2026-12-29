@@ -1609,3 +1609,124 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media(max-width:760px){.new-year-feature{grid-template-columns:78px minmax(0,1fr);gap:16px;padding:18px;border-radius:16px}.new-year-emblem{width:76px;height:76px}.new-year-emblem strong{font-size:24px}.new-year-emblem svg{width:14px;height:14px}.new-year-emblem span{font-size:6px}.new-year-feature-cta{grid-column:1/-1;width:100%}.new-year-star-a{left:15%}.new-year-star-b{right:9%}}
 @media(max-width:420px){.new-year-marquee{height:36px}.new-year-marquee-group{gap:18px;font-size:9px}.new-year-marquee-group strong{font-size:9px}.new-year-feature{width:calc(100% - 28px);grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:28px;text-align:center}.new-year-emblem{margin:0 auto}.new-year-feature-copy h2{font-size:24px}.new-year-feature-copy p{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.new-year-marquee-track{animation:none!important;transform:none!important}.new-year-marquee-group:nth-child(2){display:none}.new-year-star{animation:none!important}.new-year-feature-cta{transition:none!important}}
+
+
+/* First-visit New Year 2027 welcome with CSS fireworks. */
+.ny-welcome-overlay{
+  position:fixed;inset:0;z-index:12500;display:grid;place-items:center;
+  padding:24px;overflow:hidden;isolation:isolate;
+  background:rgba(3,9,20,.94);
+  -webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);
+  animation:ny-welcome-fade-in .55s ease both;
+}
+.ny-welcome-backdrop{
+  position:absolute;inset:0;z-index:-2;
+  background:
+    radial-gradient(ellipse at 50% 46%,rgba(25,75,112,.48),transparent 47%),
+    radial-gradient(ellipse at 50% 100%,rgba(13,48,76,.34),transparent 54%),
+    #050d1b;
+}
+.ny-welcome-sky{
+  position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:
+    radial-gradient(1px 1px at 12% 18%,rgba(255,231,188,.9) 99%,transparent),
+    radial-gradient(1px 1px at 83% 13%,rgba(173,239,244,.85) 99%,transparent),
+    radial-gradient(1px 1px at 71% 78%,rgba(255,231,188,.75) 99%,transparent),
+    radial-gradient(1px 1px at 23% 73%,rgba(173,239,244,.8) 99%,transparent);
+}
+.ny-firework{
+  --ny-firework-color:#f8d18f;
+  position:absolute;width:1px;height:1px;left:50%;top:50%;
+  color:var(--ny-firework-color);opacity:0;
+  animation:ny-firework-bloom 3.8s ease-out infinite;
+  filter:drop-shadow(0 0 8px currentColor);
+}
+.ny-firework i{
+  position:absolute;top:-7px;left:-2px;width:4px;height:14px;
+  display:block;border-radius:5px;background:currentColor;
+  box-shadow:0 0 8px currentColor,0 0 17px currentColor;
+}
+.ny-firework-one{left:17%;top:28%;--ny-firework-color:#ffd58d;animation-delay:0s}
+.ny-firework-two{left:82%;top:25%;--ny-firework-color:#8fe9ef;animation-delay:1.1s}
+.ny-firework-three{left:24%;top:77%;--ny-firework-color:#f6a9c7;animation-delay:2.0s}
+.ny-firework-four{left:78%;top:75%;--ny-firework-color:#b9b3ff;animation-delay:.65s}
+@keyframes ny-firework-bloom{
+  0%,8%{opacity:0;transform:scale(.18)}
+  15%{opacity:1;transform:scale(.7)}
+  32%{opacity:1;transform:scale(1.1)}
+  52%{opacity:.72;transform:scale(1.32)}
+  68%,100%{opacity:0;transform:scale(1.48)}
+}
+.ny-welcome-card{
+  position:relative;z-index:2;width:min(100%,540px);
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  padding:clamp(28px,5vw,46px) clamp(22px,5vw,52px);
+  border:1px solid rgba(232,194,133,.42);border-radius:25px;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(218,174,105,.15),transparent 55%),
+    linear-gradient(155deg,rgba(20,39,62,.98),rgba(7,20,37,.985) 76%);
+  box-shadow:0 28px 100px rgba(0,0,0,.48),0 0 65px rgba(205,163,95,.09),inset 0 1px rgba(255,255,255,.055);
+  animation:ny-welcome-card-rise .7s cubic-bezier(.2,.8,.2,1) both;
+}
+.ny-welcome-card:before,.ny-welcome-card:after{
+  content:"✦";position:absolute;color:rgba(237,202,143,.55);
+  text-shadow:0 0 13px rgba(242,202,132,.35);pointer-events:none;
+}
+.ny-welcome-card:before{top:17px;left:20px;font-size:19px}
+.ny-welcome-card:after{right:20px;bottom:18px;font-size:23px}
+.ny-welcome-kicker{
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  color:#e8c994;font-size:9px;font-weight:900;letter-spacing:.2em;
+}
+.ny-welcome-kicker span{width:25px;height:1px;background:rgba(232,201,148,.6)}
+.ny-welcome-kicker svg{color:#f5d69d;filter:drop-shadow(0 0 8px rgba(245,214,157,.45))}
+.ny-welcome-year{
+  margin:20px 0 1px;color:#f1d5a1;
+  font:900 clamp(58px,13vw,90px)/.98 Manrope,sans-serif;
+  letter-spacing:-.075em;text-shadow:0 0 35px rgba(231,190,123,.2);
+}
+.ny-welcome-card h1{
+  margin:9px 0 12px;color:#f6f8fc;
+  font:800 clamp(27px,6vw,38px)/1.15 Manrope,sans-serif;letter-spacing:-.045em;
+}
+.ny-welcome-message{max-width:410px;margin:0;color:#bdcadd;font-size:13px;line-height:1.8}
+.ny-welcome-signoff{margin-top:18px;color:#e5c28c;font:700 11px/1.5 Manrope,sans-serif;letter-spacing:.035em}
+.ny-welcome-continue{
+  min-height:48px;margin-top:27px;padding:0 24px;
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  border:1px solid rgba(246,216,168,.62);border-radius:999px;
+  background:linear-gradient(110deg,#e9c58d,#f4ddb3);color:#172237;
+  font-size:12px;font-weight:900;box-shadow:0 9px 30px rgba(220,178,112,.16);
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.ny-welcome-continue:hover{transform:translateY(-2px);box-shadow:0 13px 35px rgba(220,178,112,.25)}
+.ny-welcome-footer{margin-top:19px;color:#8194ad;font-size:9px;letter-spacing:.07em}
+.ny-welcome-close{
+  position:absolute;z-index:5;top:max(18px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));
+  width:44px;height:44px;display:grid;place-items:center;
+  border:1px solid rgba(216,230,245,.22);border-radius:50%;
+  background:rgba(15,32,52,.74);color:#dbe6f4;
+}
+.ny-welcome-close:hover{background:rgba(255,255,255,.12);color:#fff}
+@keyframes ny-welcome-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes ny-welcome-card-rise{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){
+  .ny-welcome-overlay{padding:16px}
+  .ny-welcome-card{padding:31px 21px 27px;border-radius:21px}
+  .ny-welcome-kicker{font-size:8px;letter-spacing:.16em;gap:7px}
+  .ny-welcome-kicker span{width:17px}
+  .ny-welcome-year{margin-top:21px}
+  .ny-welcome-message{font-size:12px;line-height:1.75}
+  .ny-welcome-signoff{font-size:10px}
+  .ny-welcome-continue{width:100%;min-height:48px}
+  .ny-welcome-footer{max-width:230px;line-height:1.6}
+  .ny-firework-one{left:7%;top:24%}
+  .ny-firework-two{left:93%;top:22%}
+  .ny-firework-three{left:9%;top:82%}
+  .ny-firework-four{left:91%;top:82%}
+}
+@media(prefers-reduced-motion:reduce){
+  .ny-welcome-overlay,.ny-welcome-card{animation:none!important}
+  .ny-firework{animation:none!important;opacity:.5;transform:scale(.65)}
+  .ny-welcome-continue{transition:none!important}
+}

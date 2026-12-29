@@ -191,6 +191,7 @@ export default function App() {
   const [reviewLoading, setReviewLoading] = useState(false)
   const [hasReviewed, setHasReviewed] = useState(false)
   const [showSplash, setShowSplash] = useState(true)
+  const [showNewYearGreeting, setShowNewYearGreeting] = useState(false)
   const [sharedResource, setSharedResource] = useState<Row | null>(null)
   const [sharePageLoading, setSharePageLoading] = useState(false)
   const [sharePageError, setSharePageError] = useState('')
@@ -531,6 +532,20 @@ export default function App() {
     const timer = window.setTimeout(() => setShowSplash(false), 1650)
     return () => window.clearTimeout(timer)
   }, [])
+  useEffect(() => {
+    if (resourceShareCode || contentShareCode) return
+    try {
+      if (window.sessionStorage.getItem('psb-new-year-2027-welcome') === 'seen') return
+    } catch {
+      // Storage may be unavailable; the welcome can still be shown once on this app mount.
+    }
+    const timer = window.setTimeout(() => {
+      setShowNewYearGreeting(true)
+      try { window.sessionStorage.setItem('psb-new-year-2027-welcome', 'seen') }
+      catch { /* The greeting remains dismissible even when storage is unavailable. */ }
+    }, 1750)
+    return () => window.clearTimeout(timer)
+  }, [resourceShareCode, contentShareCode])
   useEffect(() => {
     if (!resourceShareCode) return
     let cancelled = false
@@ -1483,6 +1498,25 @@ export default function App() {
       <b>PHYSICS BY SURAJ BHARDWAJ</b>
       <span>Concept to Clarity</span>
     </div>
+    {showNewYearGreeting && <div className="ny-welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="ny-welcome-title">
+      <div className="ny-welcome-backdrop" aria-hidden="true"/>
+      <div className="ny-welcome-sky" aria-hidden="true">
+        <div className="ny-firework ny-firework-one">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-36px)` }}/>)}</div>
+        <div className="ny-firework ny-firework-two">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-30px)`}}/>)}</div>
+        <div className="ny-firework ny-firework-three">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-26px)`}}/>)}</div>
+        <div className="ny-firework ny-firework-four">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 30}deg) translateY(-33px)`}}/>)}</div>
+      </div>
+      <button type="button" className="ny-welcome-close" onClick={() => setShowNewYearGreeting(false)} aria-label="Close New Year greeting"><X size={20}/></button>
+      <section className="ny-welcome-card">
+        <div className="ny-welcome-kicker"><span/><Sparkles size={15}/> A NEW CHAPTER BEGINS <span/></div>
+        <div className="ny-welcome-year">2027</div>
+        <h1 id="ny-welcome-title">Happy New Year!</h1>
+        <p className="ny-welcome-message">May this year bring you fresh ideas, stronger concepts, new opportunities and the confidence to reach every goal.</p>
+        <div className="ny-welcome-signoff">Keep learning. Keep growing. Keep shining.</div>
+        <button type="button" className="ny-welcome-continue" onClick={() => setShowNewYearGreeting(false)}>Explore Website <ArrowUpRight size={17}/></button>
+        <span className="ny-welcome-footer">With best wishes · Physics by Suraj Bhardwaj</span>
+      </section>
+    </div>}
     <div className="new-year-marquee" role="region" aria-label="Happy New Year 2027 celebration">
       <div className="new-year-marquee-track" aria-hidden="true">
         <div className="new-year-marquee-group">
